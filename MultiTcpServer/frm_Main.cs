@@ -60,10 +60,46 @@ namespace MultiTcpServer
             if (_queue.CorruptAtStartup > 0)
                 AppendLog($"⚠️ {_queue.CorruptAtStartup} unreadable queue file(s) were renamed to *.bad in the Queue folder");
 
+            InitAutoStartCheckbox();
+
             _dispatcher.Start();
             _queueStatusTimer.Start();
             UpdateQueueStatus();
             StartServer(GetDefaultPort());
+        }
+
+        // Shows whether the program starts with Windows; ticking/unticking changes it.
+        private void InitAutoStartCheckbox()
+        {
+            try
+            {
+                AutoStart.Initialize();
+                chkAutoStart.Checked = AutoStart.IsEnabled();
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"⚠️ Auto start setup failed: {ex.Message}");
+            }
+
+            chkAutoStart.CheckedChanged += chkAutoStart_CheckedChanged;
+        }
+
+        private void chkAutoStart_CheckedChanged(object sender, EventArgs e)
+        {
+            try
+            {
+                AutoStart.SetEnabled(chkAutoStart.Checked);
+                AppendLog(chkAutoStart.Checked
+                    ? "🔁 Auto start with Windows: ON"
+                    : "🔁 Auto start with Windows: OFF");
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"⚠️ Could not change auto start: {ex.Message}");
+                chkAutoStart.CheckedChanged -= chkAutoStart_CheckedChanged;
+                chkAutoStart.Checked = !chkAutoStart.Checked;
+                chkAutoStart.CheckedChanged += chkAutoStart_CheckedChanged;
+            }
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

@@ -52,6 +52,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AutoStart.cs" />
     <Compile Include="DatabaseMessageSink.cs" />
     <Compile Include="DurableMessageQueue.cs" />
     <Compile Include="IMessageSink.cs" />

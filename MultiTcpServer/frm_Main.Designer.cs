@@ -29,6 +29,7 @@
         private void InitializeComponent()
         {
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(frm_Main));
+            this.chkAutoStart = new System.Windows.Forms.CheckBox();
             this.txtPort = new System.Windows.Forms.TextBox();
             this.btnStart = new System.Windows.Forms.Button();
             this.btnStop = new System.Windows.Forms.Button();
@@ -43,6 +44,18 @@
             this.panel2.SuspendLayout();
             this.SuspendLayout();
             // 
+            // chkAutoStart
+            //
+            this.chkAutoStart.AutoSize = true;
+            this.chkAutoStart.Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.chkAutoStart.ForeColor = System.Drawing.Color.Brown;
+            this.chkAutoStart.Location = new System.Drawing.Point(145, 20);
+            this.chkAutoStart.Name = "chkAutoStart";
+            this.chkAutoStart.Size = new System.Drawing.Size(120, 17);
+            this.chkAutoStart.TabIndex = 9;
+            this.chkAutoStart.Text = "Start with Windows";
+            this.chkAutoStart.UseVisualStyleBackColor = true;
+            //
             // txtPort
             //
             this.txtPort.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
@@ -149,6 +162,7 @@
             //
             // panel2
             //
+            this.panel2.Controls.Add(this.chkAutoStart);
             this.panel2.Controls.Add(this.txtPort);
             this.panel2.Controls.Add(this.btnStop);
             this.panel2.Controls.Add(this.btnStart);
@@ -200,6 +214,7 @@
 
         #endregion
 
+        private System.Windows.Forms.CheckBox chkAutoStart;
         private System.Windows.Forms.TextBox txtPort;
         private System.Windows.Forms.Button btnStart;
         private System.Windows.Forms.Button btnStop;
