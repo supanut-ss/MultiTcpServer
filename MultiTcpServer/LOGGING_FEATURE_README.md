@@ -19,10 +19,16 @@ public interface IDataRepository
 }
 ```
 
-#### DatabaseRepository
-- Implements database storage using Entity Framework
-- Uses the existing `LIMS_BREntities` context
-- Stores data in `t_interface_lims_machine_client` table
+#### QueuedDatabaseRepository (Database mode, with recovery)
+- Writes each raw message to a durable on-disk queue (`Queue\*.msg`) before anything else
+- `QueueDispatcher` sends queued messages to SQL (`DatabaseMessageSink`) in order per client and
+  deletes a message only after SQL confirms it; failures are retried with backoff (5s up to 30s)
+- On failure the app shows RECOVERY MODE (pending count, oldest age, last SQL error); full error
+  detail goes to `Logs\SqlErrors_yyyy-MM-dd.log`
+- Messages left in the queue are sent automatically after a restart
+- Each message carries a unique id recorded in `t_interface_lims_message_uid` in the same
+  transaction as the data row, so a re-send never creates a duplicate.
+  Create the table first: `Database\001_add_message_uid_table.sql`
 
 #### FileRepository
 - Implements file-based CSV storage

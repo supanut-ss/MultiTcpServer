@@ -19,7 +19,8 @@ namespace MultiTcpServer
         private const int MessageIdleTimeoutMs = 200;
         private const int ReceiveBufferSize = 1024;
         private const string FallbackTestClientHost = "127.0.0.1";
-        private const int FallbackPort = 4488;
+        private const int FallbackPort = 8900;
+        private const int ListenRetryDelayMs = 5000;
 
         // Connected clients, tracked so StopServer() can close them
         private readonly ConcurrentDictionary<TcpClient, byte> _activeClients = new ConcurrentDictionary<TcpClient, byte>();
@@ -27,15 +28,87 @@ namespace MultiTcpServer
         // ใช้ ConcurrentDictionary เพื่อเก็บข้อมูล client ตาม IP
         private ConcurrentDictionary<string, string> _clientData = new ConcurrentDictionary<string, string>();
 
-        // Repository for data storage (Database or File-based)
-        private volatile IDataRepository _dataRepository;
+        // Every received message is written to this durable on-disk queue first, then a
+        // background sender delivers it to SQL (see QueueDispatcher), so nothing is lost
+        // when the database is unreachable or the program restarts.
+        private readonly DurableMessageQueue _queue;
+        private readonly QueueDispatcher _dispatcher;
+        private readonly System.Windows.Forms.Timer _queueStatusTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+
+        private volatile bool _closing;
+        private volatile bool _stopRequested; // set by the Stop button; ends the listen/retry loop
+        private bool _serverActive;           // UI thread only: a listen loop is running (or retrying)
 
         public frm_Main()
         {
             InitializeComponent();
             txtPort.Text = GetDefaultPort().ToString();
-            // Initialize with Database repository by default
-            _dataRepository = new DatabaseRepository();
+
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            _queue = new DurableMessageQueue(Path.Combine(baseDir, "Queue"));
+            _dispatcher = new QueueDispatcher(_queue, new DatabaseMessageSink(), Path.Combine(baseDir, "Logs"), AppendLog);
+
+            _queueStatusTimer.Tick += (s, e) => UpdateQueueStatus();
+            Load += frm_Main_Load;
+        }
+
+        // The program starts listening on its own; there is nothing to start by hand.
+        private void frm_Main_Load(object sender, EventArgs e)
+        {
+            if (_queue.RecoveredAtStartup > 0)
+                AppendLog($"🛟 Recovery mode: {_queue.RecoveredAtStartup} message(s) left in the queue from the last run, sending to SQL");
+            if (_queue.CorruptAtStartup > 0)
+                AppendLog($"⚠️ {_queue.CorruptAtStartup} unreadable queue file(s) were renamed to *.bad in the Queue folder");
+
+            _dispatcher.Start();
+            _queueStatusTimer.Start();
+            UpdateQueueStatus();
+            StartServer(GetDefaultPort());
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            _closing = true;
+            _queueStatusTimer.Stop();
+            StopServer();
+            _dispatcher.Stop(); // queued messages stay on disk and are sent on the next start
+            base.OnFormClosing(e);
+        }
+
+        private void UpdateQueueStatus()
+        {
+            QueueStatus s = _dispatcher.GetStatus();
+
+            if (s.PendingCount == 0)
+            {
+                lblQueueStatus.ForeColor = System.Drawing.Color.SeaGreen;
+                lblQueueStatus.Text = "Queue: 0 pending";
+                return;
+            }
+
+            string age = FormatAge(DateTime.Now - s.OldestReceivedAt.Value);
+
+            if (s.InRecovery)
+            {
+                string retry = s.NextRetryAt.HasValue
+                    ? $", retry in {Math.Max(0, (int)Math.Ceiling((s.NextRetryAt.Value - DateTime.Now).TotalSeconds))}s"
+                    : string.Empty;
+                lblQueueStatus.ForeColor = System.Drawing.Color.IndianRed;
+                lblQueueStatus.Text = $"RECOVERY MODE: {s.PendingCount} pending, oldest {age}{retry}\r\nSQL error: {s.LastError}";
+            }
+            else
+            {
+                lblQueueStatus.ForeColor = System.Drawing.Color.DarkOrange;
+                lblQueueStatus.Text = $"Queue: {s.PendingCount} pending, oldest {age}";
+            }
+        }
+
+        private static string FormatAge(TimeSpan age)
+        {
+            if (age < TimeSpan.Zero) age = TimeSpan.Zero;
+            if (age.TotalHours >= 1) return $"{(int)age.TotalHours}h {age.Minutes}m";
+            if (age.TotalMinutes >= 1) return $"{age.Minutes}m {age.Seconds}s";
+            return $"{age.Seconds}s";
         }
 
         private static int GetDefaultPort()
@@ -52,8 +125,12 @@ namespace MultiTcpServer
             return string.IsNullOrWhiteSpace(host) ? FallbackTestClientHost : host.Trim();
         }
 
+        // Starts listening, retrying every few seconds if the port cannot be bound yet
+        // (e.g. still held after a restart) so an unattended start never stays deaf.
         private void btnStart_Click(object sender, EventArgs e)
         {
+            if (_serverActive) return;
+
             int port;
             if (!int.TryParse(txtPort.Text.Trim(), out port) || port < 1 || port > 65535)
             {
@@ -61,18 +138,18 @@ namespace MultiTcpServer
                 return;
             }
 
-            SetRunningUi(true);
             StartServer(port);
         }
 
         private void btnStop_Click(object sender, EventArgs e)
         {
+            btnStop.Enabled = false; // Start re-enables once the listener has fully stopped
             StopServer();
-            SetRunningUi(false);
         }
 
         private void SetRunningUi(bool running)
         {
+            if (IsDisposed) return;
             txtPort.Enabled = !running;
             btnStart.Enabled = !running;
             btnStop.Enabled = running;
@@ -80,18 +157,46 @@ namespace MultiTcpServer
 
         private async void StartServer(int port)
         {
+            if (_serverActive) return;
+            _serverActive = true;
+            _stopRequested = false;
+            SetRunningUi(true);
+
             try
             {
-                _server = new TcpListener(IPAddress.Any, port);
+                await ListenAsync(port);
+            }
+            finally
+            {
+                _serverActive = false;
+                SetRunningUi(false);
+            }
+        }
 
-                // Enable SO_REUSEADDR to allow port reuse after restart
-                _server.Server.SetSocketOption(
-                    System.Net.Sockets.SocketOptionLevel.Socket,
-                    System.Net.Sockets.SocketOptionName.ReuseAddress,
-                    true);
+        private async Task ListenAsync(int port)
+        {
+            while (!_closing && !_stopRequested)
+            {
+                try
+                {
+                    _server = new TcpListener(IPAddress.Any, port);
 
-                _server.Start();
-                _isRunning = true;
+                    // Enable SO_REUSEADDR to allow port reuse after restart
+                    _server.Server.SetSocketOption(
+                        System.Net.Sockets.SocketOptionLevel.Socket,
+                        System.Net.Sockets.SocketOptionName.ReuseAddress,
+                        true);
+
+                    _server.Start();
+                    _isRunning = true;
+                }
+                catch (Exception ex)
+                {
+                    _isRunning = false;
+                    AppendLog($"❌ Error (start): {ex.Message} - retrying in {ListenRetryDelayMs / 1000}s");
+                    await Task.Delay(ListenRetryDelayMs);
+                    continue;
+                }
 
                 AppendLog($"🚀 Server started on port {port}");
 
@@ -112,12 +217,7 @@ namespace MultiTcpServer
                         AppendLog($"❌ Error (accept): {ex.Message}");
                     }
                 }
-            }
-            catch (Exception ex)
-            {
-                AppendLog($"❌ Error (start): {ex.Message}");
-                _isRunning = false;
-                SetRunningUi(false);
+                return;
             }
         }
 
@@ -221,6 +321,7 @@ namespace MultiTcpServer
 
         private void StopServer()
         {
+            _stopRequested = true;
             _isRunning = false;
 
             try
@@ -243,15 +344,34 @@ namespace MultiTcpServer
 
         private void AppendLog(string text)
         {
-            if (InvokeRequired)
-            {
-                Invoke(new Action(() => AppendLog(text)));
-                return;
-            }
-
             string timestamp = DateTime.Now.ToString("HH:mm:ss");
             string logLine = $"{timestamp} - {text}{Environment.NewLine}";
 
+            if (InvokeRequired)
+            {
+                // Called from the sender thread: never block it on the UI thread (the form may be closing)
+                if (IsDisposed || !IsHandleCreated)
+                {
+                    WriteLogToFile(logLine);
+                    return;
+                }
+
+                try
+                {
+                    BeginInvoke(new Action(() => ShowLog(logLine)));
+                }
+                catch (InvalidOperationException)
+                {
+                    WriteLogToFile(logLine);
+                }
+                return;
+            }
+
+            ShowLog(logLine);
+        }
+
+        private void ShowLog(string logLine)
+        {
             // 🧹 ตรวจจำนวนบรรทัด ถ้าเกิน 200 ให้เคลียร์
             if (txtLog.Lines.Length > 200)
             {
@@ -271,10 +391,10 @@ namespace MultiTcpServer
         {
             try
             {
-                int port = int.Parse(txtPort.Text.Trim());
                 string message = "Hello from Client - " + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
                 byte[] data = Encoding.UTF8.GetBytes(message);
 
+                int port = int.Parse(txtPort.Text.Trim());
                 using (var client = new TcpClient(GetTestClientHost(), port))
                 {
                     client.GetStream().Write(data, 0, data.Length);
@@ -286,64 +406,18 @@ namespace MultiTcpServer
             }
         }
 
+        // Always write to the on-disk queue first; SQL delivery happens in the background.
         private void SaveDataFromClient(string ip, string message)
         {
             try
             {
-                _dataRepository.SaveData(ip, message);
+                _queue.Enqueue(ip, message, DateTime.Now);
+                _dispatcher.Notify();
             }
             catch (Exception ex)
             {
-                AppendLog($"⚠️ Error saving data: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// Switches the data storage mode between Database and File-based
-        /// </summary>
-        /// <param name="useFileMode">True for file-based storage, False for database</param>
-        public void SwitchStorageMode(bool useFileMode)
-        {
-            try
-            {
-                if (useFileMode)
-                {
-                    _dataRepository = new FileRepository();
-                    AppendLog("📁 Switched to File-based storage mode (Disconnected)");
-                }
-                else
-                {
-                    _dataRepository = new DatabaseRepository();
-                    AppendLog("🗄️ Switched to Database storage mode");
-                }
-            }
-            catch (Exception ex)
-            {
-                AppendLog($"⚠️ Error switching storage mode: {ex.Message}");
-                // Fallback to database mode
-                _dataRepository = new DatabaseRepository();
-            }
-        }
-
-        /// <summary>
-        /// Event handler for switching to Database mode
-        /// </summary>
-        private void rdoDatabaseMode_CheckedChanged(object sender, EventArgs e)
-        {
-            if (rdoDatabaseMode.Checked)
-            {
-                SwitchStorageMode(false);
-            }
-        }
-
-        /// <summary>
-        /// Event handler for switching to File-based mode (Offline)
-        /// </summary>
-        private void rdoFileMode_CheckedChanged(object sender, EventArgs e)
-        {
-            if (rdoFileMode.Checked)
-            {
-                SwitchStorageMode(true);
+                // Could not even write the queue file (disk full / no permission): this message is lost.
+                AppendLog($"❌ Could not queue message from {ip} (not saved): {ex.Message}");
             }
         }
 

@@ -32,21 +32,19 @@
             this.txtPort = new System.Windows.Forms.TextBox();
             this.btnStart = new System.Windows.Forms.Button();
             this.btnStop = new System.Windows.Forms.Button();
-            this.label1 = new System.Windows.Forms.Label();
+            this.lblPort = new System.Windows.Forms.Label();
             this.txtSendData = new System.Windows.Forms.Button();
             this.panel1 = new System.Windows.Forms.Panel();
             this.label2 = new System.Windows.Forms.Label();
             this.panel2 = new System.Windows.Forms.Panel();
-            this.rdoFileMode = new System.Windows.Forms.RadioButton();
-            this.rdoDatabaseMode = new System.Windows.Forms.RadioButton();
-            this.lblStorageMode = new System.Windows.Forms.Label();
             this.txtLog = new System.Windows.Forms.TextBox();
+            this.lblQueueStatus = new System.Windows.Forms.Label();
             this.panel1.SuspendLayout();
             this.panel2.SuspendLayout();
             this.SuspendLayout();
             // 
             // txtPort
-            // 
+            //
             this.txtPort.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.txtPort.ForeColor = System.Drawing.Color.Brown;
             this.txtPort.Location = new System.Drawing.Point(632, 16);
@@ -54,12 +52,13 @@
             this.txtPort.Name = "txtPort";
             this.txtPort.Size = new System.Drawing.Size(116, 25);
             this.txtPort.TabIndex = 0;
-            this.txtPort.Text = "4488";
+            this.txtPort.Text = "8900";
             this.txtPort.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
-            // 
+            //
             // btnStart
-            // 
+            //
             this.btnStart.BackColor = System.Drawing.Color.FloralWhite;
+            this.btnStart.Enabled = false;
             this.btnStart.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnStart.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btnStart.ForeColor = System.Drawing.Color.IndianRed;
@@ -71,11 +70,10 @@
             this.btnStart.Text = "Start";
             this.btnStart.UseVisualStyleBackColor = false;
             this.btnStart.Click += new System.EventHandler(this.btnStart_Click);
-            // 
+            //
             // btnStop
-            // 
+            //
             this.btnStop.BackColor = System.Drawing.Color.FloralWhite;
-            this.btnStop.Enabled = false;
             this.btnStop.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnStop.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btnStop.ForeColor = System.Drawing.Color.IndianRed;
@@ -87,57 +85,18 @@
             this.btnStop.Text = "Stop";
             this.btnStop.UseVisualStyleBackColor = false;
             this.btnStop.Click += new System.EventHandler(this.btnStop_Click);
-            // 
-            // lblStorageMode
-            // 
-            this.lblStorageMode.AutoSize = true;
-            this.lblStorageMode.Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblStorageMode.ForeColor = System.Drawing.Color.Brown;
-            this.lblStorageMode.Location = new System.Drawing.Point(265, 19);
-            this.lblStorageMode.Name = "lblStorageMode";
-            this.lblStorageMode.Size = new System.Drawing.Size(60, 13);
-            this.lblStorageMode.TabIndex = 6;
-            this.lblStorageMode.Text = "Storage:";
-            // 
-            // rdoDatabaseMode
-            // 
-            this.rdoDatabaseMode.AutoSize = true;
-            this.rdoDatabaseMode.Checked = true;
-            this.rdoDatabaseMode.Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.rdoDatabaseMode.ForeColor = System.Drawing.Color.Brown;
-            this.rdoDatabaseMode.Location = new System.Drawing.Point(330, 19);
-            this.rdoDatabaseMode.Name = "rdoDatabaseMode";
-            this.rdoDatabaseMode.Size = new System.Drawing.Size(70, 17);
-            this.rdoDatabaseMode.TabIndex = 7;
-            this.rdoDatabaseMode.TabStop = true;
-            this.rdoDatabaseMode.Text = "Database";
-            this.rdoDatabaseMode.UseVisualStyleBackColor = true;
-            this.rdoDatabaseMode.CheckedChanged += new System.EventHandler(this.rdoDatabaseMode_CheckedChanged);
-            // 
-            // rdoFileMode
-            // 
-            this.rdoFileMode.AutoSize = true;
-            this.rdoFileMode.Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.rdoFileMode.ForeColor = System.Drawing.Color.Brown;
-            this.rdoFileMode.Location = new System.Drawing.Point(410, 19);
-            this.rdoFileMode.Name = "rdoFileMode";
-            this.rdoFileMode.Size = new System.Drawing.Size(95, 17);
-            this.rdoFileMode.TabIndex = 8;
-            this.rdoFileMode.Text = "File (Offline)";
-            this.rdoFileMode.UseVisualStyleBackColor = true;
-            this.rdoFileMode.CheckedChanged += new System.EventHandler(this.rdoFileMode_CheckedChanged);
-            // 
-            // label1
-            // 
-            this.label1.AutoSize = true;
-            this.label1.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label1.ForeColor = System.Drawing.Color.Brown;
-            this.label1.Location = new System.Drawing.Point(585, 19);
-            this.label1.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            this.label1.Name = "label1";
-            this.label1.Size = new System.Drawing.Size(42, 17);
-            this.label1.TabIndex = 4;
-            this.label1.Text = "Port :";
+            //
+            // lblPort
+            //
+            this.lblPort.AutoSize = true;
+            this.lblPort.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblPort.ForeColor = System.Drawing.Color.Brown;
+            this.lblPort.Location = new System.Drawing.Point(585, 19);
+            this.lblPort.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.lblPort.Name = "lblPort";
+            this.lblPort.Size = new System.Drawing.Size(42, 17);
+            this.lblPort.TabIndex = 4;
+            this.lblPort.Text = "Port :";
             // 
             // txtSendData
             // 
@@ -157,6 +116,7 @@
             // panel1
             // 
             this.panel1.BackColor = System.Drawing.Color.FloralWhite;
+            this.panel1.Controls.Add(this.lblQueueStatus);
             this.panel1.Controls.Add(this.label2);
             this.panel1.Dock = System.Windows.Forms.DockStyle.Top;
             this.panel1.Location = new System.Drawing.Point(0, 0);
@@ -175,16 +135,25 @@
             this.label2.TabIndex = 0;
             this.label2.Text = "TCP SERVER MONITOR";
             // 
+            // lblQueueStatus
+            //
+            this.lblQueueStatus.AutoEllipsis = true;
+            this.lblQueueStatus.Font = new System.Drawing.Font("Segoe UI", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblQueueStatus.ForeColor = System.Drawing.Color.SeaGreen;
+            this.lblQueueStatus.Location = new System.Drawing.Point(350, 7);
+            this.lblQueueStatus.Name = "lblQueueStatus";
+            this.lblQueueStatus.Size = new System.Drawing.Size(590, 40);
+            this.lblQueueStatus.TabIndex = 1;
+            this.lblQueueStatus.Text = "Queue: 0 pending";
+            this.lblQueueStatus.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            //
             // panel2
-            // 
-            this.panel2.Controls.Add(this.rdoFileMode);
-            this.panel2.Controls.Add(this.rdoDatabaseMode);
-            this.panel2.Controls.Add(this.lblStorageMode);
-            this.panel2.Controls.Add(this.btnStop);
+            //
             this.panel2.Controls.Add(this.txtPort);
-            this.panel2.Controls.Add(this.txtSendData);
+            this.panel2.Controls.Add(this.btnStop);
             this.panel2.Controls.Add(this.btnStart);
-            this.panel2.Controls.Add(this.label1);
+            this.panel2.Controls.Add(this.txtSendData);
+            this.panel2.Controls.Add(this.lblPort);
             this.panel2.Dock = System.Windows.Forms.DockStyle.Bottom;
             this.panel2.Location = new System.Drawing.Point(0, 543);
             this.panel2.Name = "panel2";
@@ -234,15 +203,13 @@
         private System.Windows.Forms.TextBox txtPort;
         private System.Windows.Forms.Button btnStart;
         private System.Windows.Forms.Button btnStop;
-        private System.Windows.Forms.Label label1;
+        private System.Windows.Forms.Label lblPort;
         private System.Windows.Forms.Button txtSendData;
         private System.Windows.Forms.Panel panel1;
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.Panel panel2;
         private System.Windows.Forms.TextBox txtLog;
-        private System.Windows.Forms.Label lblStorageMode;
-        private System.Windows.Forms.RadioButton rdoDatabaseMode;
-        private System.Windows.Forms.RadioButton rdoFileMode;
+        private System.Windows.Forms.Label lblQueueStatus;
     }
 }
 
